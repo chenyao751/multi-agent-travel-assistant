@@ -13,13 +13,9 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from customer_support_chat.app.services.chat_service import process_user_message
 from .core.user_data_manager import (
-    get_user_session, 
-    update_user_chat_history, 
-    get_pending_action, 
-    set_user_decision, 
-    clear_pending_action, 
-    clear_user_decision,
-    get_operation_log
+    get_user_session,
+    update_user_chat_history,
+    get_operation_log,
 )
 
 # Load environment variables
@@ -36,9 +32,6 @@ templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "t
 class ChatMessage(BaseModel):
     message: str
 
-class ApprovalDecision(BaseModel):
-    decision: str
-
 def get_session_data(request: Request):
     """Get or create session data for the current user."""
     session_id = request.cookies.get("session_id")
@@ -52,7 +45,6 @@ def get_session_data(request: Request):
     if "config" not in session_data:
         session_data["config"] = {
             "thread_id": session_id,
-            "passenger_id": "5102 899977"  # Default passenger ID
         }
     
     return {
@@ -89,63 +81,6 @@ async def chat(chat_message: ChatMessage, session_data: dict = Depends(get_sessi
     except Exception as e:
         # Log the error for debugging
         print(f"Error processing chat message: {e}")
-        # Return a user-friendly error message
-        return JSONResponse(content={"error": "An unexpected error occurred. Please try again later."}, status_code=500)
-
-# HITL (Human-in-the-Loop) endpoints
-
-@app.get("/pending-action")
-async def get_pending_action_endpoint(session_data: dict = Depends(get_session_data)):
-    """Check if there is a pending action requiring user approval."""
-    try:
-        pending_action = get_pending_action(session_data["session_id"])
-        if pending_action:
-            return JSONResponse(content={"pending_action": pending_action})
-        else:
-            return JSONResponse(content={"pending_action": None})
-    except Exception as e:
-        print(f"Error checking pending action: {e}")
-        return JSONResponse(content={"error": "An unexpected error occurred. Please try again later."}, status_code=500)
-
-
-@app.post("/approve-action")
-async def approve_action(request: Request, session_data: dict = Depends(get_session_data)):
-    """Approve a pending action."""
-    try:
-        # Process the user's approval decision
-        from customer_support_chat.app.services.chat_service import process_user_decision
-        ai_response = await process_user_decision(session_data, "approve")
-        
-        # Update the user's chat history
-        update_user_chat_history(session_data["session_id"], "[User approved action]", ai_response)
-        
-        # Return the AI response
-        return JSONResponse(content={"response": ai_response})
-        
-    except Exception as e:
-        # Log the error for debugging
-        print(f"Error processing approval: {e}")
-        # Return a user-friendly error message
-        return JSONResponse(content={"error": "An unexpected error occurred. Please try again later."}, status_code=500)
-
-
-@app.post("/reject-action")
-async def reject_action(request: Request, session_data: dict = Depends(get_session_data)):
-    """Reject a pending action."""
-    try:
-        # Process the user's rejection decision
-        from customer_support_chat.app.services.chat_service import process_user_decision
-        ai_response = await process_user_decision(session_data, "reject")
-        
-        # Update the user's chat history
-        update_user_chat_history(session_data["session_id"], "[User rejected action]", ai_response)
-        
-        # Return the AI response
-        return JSONResponse(content={"response": ai_response})
-        
-    except Exception as e:
-        # Log the error for debugging
-        print(f"Error processing rejection: {e}")
         # Return a user-friendly error message
         return JSONResponse(content={"error": "An unexpected error occurred. Please try again later."}, status_code=500)
 

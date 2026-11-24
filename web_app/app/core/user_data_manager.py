@@ -44,8 +44,6 @@ def get_user_session(session_id: str) -> Dict[str, Any]:
         user_data = {
             "session_id": session_id,
             "chat_history": [],
-            "pending_action": None,
-            "user_decision": None,
             "operation_log": [],  # Add operation log storage
             "created_at": datetime.now().isoformat()
         }
@@ -61,8 +59,6 @@ def update_user_chat_history(session_id: str, user_message: str, ai_response: st
         user_data = {
             "session_id": session_id,
             "chat_history": [],
-            "pending_action": None,
-            "user_decision": None,
             "operation_log": [],  # Add operation log storage
             "created_at": datetime.now().isoformat()
         }
@@ -76,64 +72,6 @@ def update_user_chat_history(session_id: str, user_message: str, ai_response: st
     
     save_user_data(session_id, user_data)
 
-def set_pending_action(session_id: str, action_details: Dict[str, Any]):
-    """Set a pending action for a user session."""
-    user_data = load_user_data(session_id)
-    
-    if not user_data:
-        user_data = {
-            "session_id": session_id,
-            "chat_history": [],
-            "pending_action": None,
-            "user_decision": None,
-            "operation_log": [],  # Add operation log storage
-            "created_at": datetime.now().isoformat()
-        }
-    
-    user_data["pending_action"] = action_details
-    save_user_data(session_id, user_data)
-
-def get_pending_action(session_id: str) -> Optional[Dict[str, Any]]:
-    """Get the pending action for a user session."""
-    session_data = get_user_session(session_id)
-    return session_data.get("pending_action")
-
-def clear_pending_action(session_id: str):
-    """Clear the pending action for a user session."""
-    user_data = load_user_data(session_id)
-    if user_data:
-        user_data["pending_action"] = None
-        save_user_data(session_id, user_data)
-
-def set_user_decision(session_id: str, decision: str):
-    """Set the user decision for a pending action."""
-    user_data = load_user_data(session_id)
-    
-    if not user_data:
-        user_data = {
-            "session_id": session_id,
-            "chat_history": [],
-            "pending_action": None,
-            "user_decision": None,
-            "operation_log": [],  # Add operation log storage
-            "created_at": datetime.now().isoformat()
-        }
-    
-    user_data["user_decision"] = decision
-    save_user_data(session_id, user_data)
-
-def get_user_decision(session_id: str) -> Optional[str]:
-    """Get the user decision for a pending action."""
-    session_data = get_user_session(session_id)
-    return session_data.get("user_decision")
-
-def clear_user_decision(session_id: str):
-    """Clear the user decision for a pending action."""
-    user_data = load_user_data(session_id)
-    if user_data:
-        user_data["user_decision"] = None
-        save_user_data(session_id, user_data)
-
 def add_operation_log(session_id: str, log_entry: Dict[str, Any]):
     """Add an operation log entry to a user session."""
     user_data = load_user_data(session_id)
@@ -142,8 +80,6 @@ def add_operation_log(session_id: str, log_entry: Dict[str, Any]):
         user_data = {
             "session_id": session_id,
             "chat_history": [],
-            "pending_action": None,
-            "user_decision": None,
             "operation_log": [],  # Add operation log storage
             "created_at": datetime.now().isoformat()
         }

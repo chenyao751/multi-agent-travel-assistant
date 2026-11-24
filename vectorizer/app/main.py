@@ -8,11 +8,7 @@ def create_collections():
     # Define all available collections
     # FAQ collection works with external data, others require SQLite database
     collections = [
-        ("faq", "faq_collection"),                 # Uses external FAQ data from web - always works
-        ("flights", "flights_collection"),         # Requires SQLite DB with flights table
-        ("hotels", "hotels_collection"),           # Requires SQLite DB with hotels table  
-        ("car_rentals", "car_rentals_collection"), # Requires SQLite DB with car_rentals table
-        ("trip_recommendations", "excursions_collection")    # Requires SQLite DB with trip_recommendations table
+        ("faq", "faq_collection"),
     ]
     
     logger.info(f"Starting vectorizer with {len(collections)} collections to process")

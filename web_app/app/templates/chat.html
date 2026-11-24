@@ -85,51 +85,6 @@
             margin-bottom: 10px;
         }
         
-        .pending-action-modal {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0,0,0,0.5);
-            z-index: 1000;
-        }
-        
-        .modal-content {
-            background: white;
-            margin: 15% auto;
-            padding: 20px;
-            border-radius: 8px;
-            width: 50%;
-            max-width: 500px;
-        }
-        
-        .modal-buttons {
-            display: flex;
-            gap: 10px;
-            justify-content: center;
-            margin-top: 20px;
-        }
-        
-        .approve-btn {
-            padding: 10px 20px;
-            background: #28a745;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-        
-        .reject-btn {
-            padding: 10px 20px;
-            background: #dc3545;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-        
         .log-entry {
             padding: 10px;
             border-bottom: 1px solid #eee;
@@ -256,24 +211,11 @@
         </div>
     </div>
     
-    <div id="pending-action-modal" class="pending-action-modal">
-        <div class="modal-content">
-            <h3>Pending Action Requires Approval</h3>
-            <div id="pending-action-details"></div>
-            <div class="modal-buttons">
-                <button class="approve-btn" onclick="approveAction()">Approve</button>
-                <button class="reject-btn" onclick="rejectAction()">Reject</button>
-            </div>
-        </div>
-    </div>
-    
     <script>
         // Get DOM elements
         const chatMessages = document.getElementById('chat-messages');
         const userInput = document.getElementById('user-input');
         const sendBtn = document.getElementById('send-btn');
-        const pendingActionModal = document.getElementById('pending-action-modal');
-        const pendingActionDetails = document.getElementById('pending-action-details');
         const loadingIndicator = document.getElementById('loading-indicator');
         const operationLogContent = document.getElementById('operation-log-content');
         
@@ -324,81 +266,6 @@
                 sendBtn.disabled = false;
                 loadingIndicator.style.display = 'none';
                 userInput.focus();
-            }
-        }
-        
-        // Function to check for pending actions
-        async function checkPendingAction() {
-            try {
-                const response = await fetch('/pending-action');
-                const data = await response.json();
-                
-                if (data.pending_action) {
-                    // Display the pending action modal
-                    let detailsHTML = '<h4>Tool Calls:</h4><ul>';
-                    data.pending_action.tool_calls.forEach(toolCall => {
-                        detailsHTML += `<li><strong>${toolCall.name}</strong>: ${JSON.stringify(toolCall.args)}</li>`;
-                    });
-                    detailsHTML += '</ul>';
-                    pendingActionDetails.innerHTML = detailsHTML;
-                    pendingActionModal.style.display = 'block';
-                }
-            } catch (error) {
-                console.error('Error checking pending action:', error);
-            }
-        }
-        
-        // Function to approve an action
-        async function approveAction() {
-            try {
-                const response = await fetch('/approve-action', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ decision: 'approve' })
-                });
-                
-                const data = await response.json();
-                
-                if (data.error) {
-                    addMessage('assistant', `Error: ${data.error}`);
-                } else {
-                    addMessage('assistant', data.response);
-                }
-                
-                // Hide the modal
-                pendingActionModal.style.display = 'none';
-            } catch (error) {
-                console.error('Error approving action:', error);
-                addMessage('assistant', 'An unexpected error occurred while processing your approval.');
-            }
-        }
-        
-        // Function to reject an action
-        async function rejectAction() {
-            try {
-                const response = await fetch('/reject-action', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ decision: 'reject' })
-                });
-                
-                const data = await response.json();
-                
-                if (data.error) {
-                    addMessage('assistant', `Error: ${data.error}`);
-                } else {
-                    addMessage('assistant', data.response);
-                }
-                
-                // Hide the modal
-                pendingActionModal.style.display = 'none';
-            } catch (error) {
-                console.error('Error rejecting action:', error);
-                addMessage('assistant', 'An unexpected error occurred while processing your rejection.');
             }
         }
         
@@ -457,25 +324,6 @@
             }
         });
         
-        // Poll for pending actions every 5 seconds (reduced frequency)
-        let pendingActionRetryCount = 0;
-        const maxPendingActionRetries = 3;
-        
-        async function checkPendingActionWithRetry() {
-            try {
-                await checkPendingAction();
-                pendingActionRetryCount = 0; // Reset retry count on success
-            } catch (error) {
-                pendingActionRetryCount++;
-                console.error(`Error checking pending action (attempt ${pendingActionRetryCount}):`, error);
-                
-                if (pendingActionRetryCount >= maxPendingActionRetries) {
-                    console.error('Max retries reached for pending action check');
-                    pendingActionRetryCount = 0; // Reset retry count
-                }
-            }
-        }
-        
         // Poll for operation log every 10 seconds (reduced frequency)
         let operationLogRetryCount = 0;
         const maxOperationLogRetries = 3;
@@ -495,7 +343,6 @@
             }
         }
         
-        setInterval(checkPendingActionWithRetry, 5000);
         setInterval(fetchOperationLogWithRetry, 10000);
         
         // Initial fetch of operation log

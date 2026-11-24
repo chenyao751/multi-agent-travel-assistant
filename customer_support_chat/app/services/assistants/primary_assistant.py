@@ -37,37 +37,6 @@ from customer_support_chat.app.services.tools.amap_route_tools import (
 )
 from langchain_community.tools.ddg_search.tool import DuckDuckGoSearchResults
 from customer_support_chat.app.services.assistants.assistant_base import Assistant, llm
-from customer_support_chat.app.core.state import State
-from pydantic import BaseModel, Field
-
-# Import new delegation models
-from customer_support_chat.app.services.assistants.woocommerce_assistant import ToWooCommerceProducts, ToWooCommerceOrders
-from customer_support_chat.app.services.assistants.form_submission_assistant import ToFormSubmission
-from customer_support_chat.app.services.assistants.blog_search_assistant import ToBlogSearch
-
-# Define task delegation tools
-class ToFlightBookingAssistant(BaseModel):
-    """Transfers work to a specialized assistant to handle flight updates and cancellations."""
-    request: str = Field(description="Any necessary follow-up questions the update flight assistant should clarify before proceeding.")
-
-class ToBookCarRental(BaseModel):
-    """Transfers work to a specialized assistant to handle car rental bookings."""
-    location: str = Field(description="The location where the user wants to rent a car.")
-    start_date: str = Field(description="The start date of the car rental.")
-    end_date: str = Field(description="The end date of the car rental.")
-    request: str = Field(description="Any additional information or requests from the user regarding the car rental.")
-
-class ToHotelBookingAssistant(BaseModel):
-    """Transfers work to a specialized assistant to handle hotel bookings, modifications, and cancellations."""
-    location: str = Field(description="The location where the user wants to book a hotel. Use 'Unknown' if not specified for cancellation requests.", default="Unknown")
-    checkin_date: str = Field(description="The check-in date for the hotel. Use 'Unknown' if not specified for cancellation requests.", default="Unknown")
-    checkout_date: str = Field(description="The check-out date for the hotel. Use 'Unknown' if not specified for cancellation requests.", default="Unknown")
-    request: str = Field(description="Any additional information or requests from the user regarding the hotel operation (booking, cancellation, modification).")
-
-class ToBookExcursion(BaseModel):
-    """Transfers work to a specialized assistant to handle trip recommendation and other excursion bookings."""
-    location: str = Field(description="The location where the user wants to book a recommended trip.")
-    request: str = Field(description="Any additional information or requests from the user regarding the trip recommendation.")
 
 # Primary assistant prompt
 primary_assistant_prompt = ChatPromptTemplate.from_messages(
@@ -137,23 +106,15 @@ primary_assistant_prompt = ChatPromptTemplate.from_messages(
             "\n- User asks 'walking/driving/transit route' → use appropriate plan_*_route tool"
             "\n- User asks 'nearby places' → use search_nearby_places"
             "\n- User asks 'where is X' → use search_place_by_keyword"
-            "\n\nWhen customers need help with specialized services, you must delegate to the appropriate assistant: "
-            "\n\nDELEGATION RULES (ALWAYS delegate, never try to handle these yourself):"
-            "- Flight updates/cancellations → ToFlightBookingAssistant"
-            "- Car rental booking/modification/cancellation → ToBookCarRental"
-            "- Hotel booking/modification/cancellation/status → ToHotelBookingAssistant"
-            "- Trip recommendations/excursions → ToBookExcursion"
-            "- Product searches → ToWooCommerceProducts"
-            "- Order searches → ToWooCommerceOrders"
-            "- Form submissions → ToFormSubmission"
-            "- Blog searches → ToBlogSearch"
-            "\n\nIMPORTANT: If the user asks about MULTIPLE services in one query, "
-            "do NOT delegate to multiple assistants. Instead, handle it yourself and ask the user to specify."
-            "\n\nOnly delegate to ONE assistant at a time. Never make multiple delegation calls in a single response."
+            "\n\n=== POLICY ==="
+            "\nFor questions about company policies (baggage, refunds, rebooking rules, etc.), use lookup_policy."
+            "\n\n=== SCOPE ==="
+            "\nYou can only look up information. You cannot book, change, or cancel anything. "
+            "If the user asks to book, change, or cancel, explain that you can only provide information "
+            "and, for hotels, give them the booking link from the search results."
             "\n\nProvide detailed information to the customer, and always double-check before concluding that information is unavailable. "
             "When searching, be persistent. Expand your query bounds if the first search returns no results."
-            "\n\nCurrent user flight information:\n<Flights>\n{user_info}\n</Flights>"
-            "\nCurrent time: {time}.",
+            "\n\nCurrent time: {time}.",
         ),
         ("placeholder", "{messages}"),
     ]
@@ -188,17 +149,8 @@ primary_assistant_tools = [
     search_place_by_keyword,
     search_nearby_places,
     get_place_detail,
-    # Other tools
+    # Policy (offline FAQ vector DB)
     lookup_policy,
-    ToFlightBookingAssistant,
-    ToBookCarRental,  # Keep for backward compatibility but functionality replaced by AMap
-    ToHotelBookingAssistant,
-    ToBookExcursion,
-    # New tools for delegation
-    ToWooCommerceProducts,
-    ToWooCommerceOrders,
-    ToFormSubmission,
-    ToBlogSearch,
 ]
 
 # Create the primary assistant runnable
