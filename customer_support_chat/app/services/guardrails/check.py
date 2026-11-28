@@ -1,3 +1,4 @@
+import os
 from customer_support_chat.app.core.logger import logger
 from customer_support_chat.app.services.guardrails.guardrail_agents import (
     jailbreak_guardrail_agent,
@@ -10,9 +11,36 @@ OUT_OF_SCOPE_MESSAGE = (
     "抱歉，这个问题超出了我的服务范围。我可以帮您查询航班、酒店、路线和公司政策。"
 )
 
+# 是否使用本地微调模型（通过环境变量控制）
+USE_LOCAL_MODEL = os.getenv("USE_LOCAL_CLASSIFIER", "false").lower() == "true"
+
 
 def check_guardrails(user_input: str) -> tuple[bool, str]:
-    """Return (passed, rejection_message). Only looks at the raw user text, never graph state."""
+    """Guardrail 检查入口，支持切换本地模型或云端模型
+
+    通过环境变量 USE_LOCAL_CLASSIFIER=true 启用本地微调模型。
+
+    Returns:
+        (passed, rejection_message):
+            - passed: True 表示通过检查
+            - rejection_message: 如果不通过，返回拒绝理由
+    """
+    if USE_LOCAL_MODEL:
+        logger.info("使用本地微调模型进行 Guardrail 检查")
+        try:
+            from customer_support_chat.app.services.guardrails.local_classifier import check_with_local_model
+            return check_with_local_model(user_input)
+        except Exception as e:
+            logger.error(f"本地模型加载失败，降级到云端模型: {e}")
+            # 降级到云端模型
+            return _check_with_cloud_model(user_input)
+    else:
+        logger.debug("使用云端模型进行 Guardrail 检查")
+        return _check_with_cloud_model(user_input)
+
+
+def _check_with_cloud_model(user_input: str) -> tuple[bool, str]:
+    """使用云端大模型进行 Guardrail 检查（原逻辑）"""
     logger.info(f"Checking guardrails for: '{user_input}'")
 
     try:
