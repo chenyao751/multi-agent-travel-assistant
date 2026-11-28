@@ -6,6 +6,7 @@ from customer_support_chat.app.graph import multi_agentic_graph
 from customer_support_chat.app.core.logger import logger
 
 from customer_support_chat.app.services.guardrails.check import check_guardrails
+from customer_support_chat.app.services.guardrails.context import rewrite_query_with_context
 
 
 def main():
@@ -41,8 +42,15 @@ def main():
                 print("Goodbye!")
                 break
 
+            # Get current state for context extraction
+            snapshot = multi_agentic_graph.get_state(config)
+            messages = snapshot.values.get("messages", []) if snapshot.values else []
+
+            # Rewrite query with recent context for追问 handling
+            rewritten_input = rewrite_query_with_context(user_input, messages)
+
             # Pre-filter: Check guardrails BEFORE entering the graph
-            is_safe, rejection_message = check_guardrails(user_input)
+            is_safe, rejection_message = check_guardrails(rewritten_input)
             if not is_safe:
                 # Print rejection message directly, don't enter the graph
                 print(f"\n{rejection_message}\n")

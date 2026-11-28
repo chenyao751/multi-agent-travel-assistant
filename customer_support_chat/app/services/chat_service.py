@@ -6,6 +6,7 @@ from langchain_core.messages import AIMessage
 from customer_support_chat.app.core.logger import logger
 from customer_support_chat.app.graph import multi_agentic_graph
 from customer_support_chat.app.services.guardrails.check import check_guardrails
+from customer_support_chat.app.services.guardrails.context import rewrite_query_with_context
 
 try:
     from web_app.app.core.user_data_manager import add_operation_log
@@ -26,7 +27,15 @@ async def process_user_message(session_data: Dict[str, Any], user_message: str) 
     try:
         _log(session_data, {"type": "user_input", "title": "User Message", "content": user_message})
 
-        passed, rejection = await asyncio.to_thread(check_guardrails, user_message)
+        # Get conversation history for context
+        snapshot = await asyncio.to_thread(multi_agentic_graph.get_state, langgraph_config)
+        messages = snapshot.values.get("messages", []) if snapshot.values else []
+
+        # Rewrite query with context for追问 handling
+        rewritten_input = rewrite_query_with_context(user_message, messages)
+
+        # Check guardrails with context-aware input
+        passed, rejection = await asyncio.to_thread(check_guardrails, rewritten_input)
         if not passed:
             _log(session_data, {"type": "system_message", "title": "Guardrail", "content": rejection})
             return rejection
