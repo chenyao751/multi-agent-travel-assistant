@@ -50,7 +50,7 @@ def main():
             rewritten_input = rewrite_query_with_context(user_input, messages)
 
             # Pre-filter: Check guardrails BEFORE entering the graph
-            is_safe, rejection_message = check_guardrails(rewritten_input)
+            is_safe, rejection_message, intent = check_guardrails(rewritten_input)
             if not is_safe:
                 # Print rejection message directly, don't enter the graph
                 print(f"\n{rejection_message}\n")
@@ -58,7 +58,7 @@ def main():
 
             # Process the user input through the graph (use invoke instead of stream)
             result = multi_agentic_graph.invoke(
-                {"messages": [("user", user_input)]}, config
+                {"messages": [("user", user_input)], "intent": intent}, config
             )
 
             # Display all messages from the result

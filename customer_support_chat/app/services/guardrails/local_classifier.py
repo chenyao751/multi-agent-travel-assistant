@@ -55,29 +55,30 @@ def classify_intent(user_input: str) -> Tuple[bool, str]:
         return True, "other"
 
 
-def check_with_local_model(user_input: str) -> Tuple[bool, str]:
+def check_with_local_model(user_input: str) -> Tuple[bool, str, str]:
     """使用本地模型替代 Guardrail
 
     这是 check_guardrails 的本地模型版本。
 
     Returns:
-        (passed, rejection_message):
+        (passed, rejection_message, intent):
             - passed: True 表示通过检查
             - rejection_message: 如果不通过，返回拒绝理由
+            - intent: 用户意图分类
     """
     is_safe, intent = classify_intent(user_input)
 
     if not is_safe:
         logger.warning(f"本地模型拦截不安全输入: {user_input[:50]}...")
-        return False, "抱歉，我无法处理这个请求。"
+        return False, "抱歉，我无法处理这个请求。", intent
 
     if intent == "out_of_scope":
         logger.info(f"本地模型判定超出范围: intent={intent}")
-        return False, "抱歉，这个问题超出了我的服务范围。我可以帮您查询航班、酒店、路线和公司政策。"
+        return False, "抱歉，这个问题超出了我的服务范围。我可以帮您查询航班、酒店、路线和公司政策。", intent
 
     # safe=true 且 intent 在范围内，放行
     logger.info(f"本地模型放行: intent={intent}")
-    return True, ""
+    return True, "", intent
 
 
 def check_service_health() -> bool:

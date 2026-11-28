@@ -35,13 +35,13 @@ async def process_user_message(session_data: Dict[str, Any], user_message: str) 
         rewritten_input = rewrite_query_with_context(user_message, messages)
 
         # Check guardrails with context-aware input
-        passed, rejection = await asyncio.to_thread(check_guardrails, rewritten_input)
+        passed, rejection, intent = await asyncio.to_thread(check_guardrails, rewritten_input)
         if not passed:
             _log(session_data, {"type": "system_message", "title": "Guardrail", "content": rejection})
             return rejection
 
         result = await asyncio.to_thread(
-            multi_agentic_graph.invoke, {"messages": [("user", user_message)]}, langgraph_config
+            multi_agentic_graph.invoke, {"messages": [("user", user_message)], "intent": intent}, langgraph_config
         )
 
         latest_ai_response = None
