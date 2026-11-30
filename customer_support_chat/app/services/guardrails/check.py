@@ -24,7 +24,7 @@ def check_guardrails(user_input: str) -> tuple[bool, str, str]:
         (passed, rejection_message, intent):
             - passed: True 表示通过检查
             - rejection_message: 如果不通过，返回拒绝理由
-            - intent: 用户意图分类（flight_query/hotel_search/map_navigation/other/out_of_scope/unknown）
+            - intent: 意图类别（flight_query/hotel_search/map_navigation/other/out_of_scope/unknown）
     """
     if USE_LOCAL_MODEL:
         logger.info("使用本地微调模型进行 Guardrail 检查")
@@ -35,19 +35,16 @@ def check_guardrails(user_input: str) -> tuple[bool, str, str]:
         except Exception as e:
             logger.error(f"本地模型加载失败，降级到云端模型: {e}")
             # 降级到云端模型
-            return _check_with_cloud_model(user_input)
+            passed, rejection_message = _check_with_cloud_model(user_input)
+            return passed, rejection_message, "other"  # 云端模型不返回意图，默认 other
     else:
         logger.debug("使用云端模型进行 Guardrail 检查")
-        return _check_with_cloud_model(user_input)
+        passed, rejection_message = _check_with_cloud_model(user_input)
+        return passed, rejection_message, "other"  # 云端模型不返回意图，默认 other
 
 
-def _check_with_cloud_model(user_input: str) -> tuple[bool, str, str]:
-    """使用云端大模型进行 Guardrail 检查（原逻辑）
-
-    Returns:
-        (passed, rejection_message, intent):
-            - 云端模型不做意图分类，intent 返回 "unknown"
-    """
+def _check_with_cloud_model(user_input: str) -> tuple[bool, str]:
+    """使用云端大模型进行 Guardrail 检查（原逻辑）"""
     logger.info(f"Checking guardrails for: '{user_input}'")
 
     try:
@@ -56,7 +53,7 @@ def _check_with_cloud_model(user_input: str) -> tuple[bool, str, str]:
         )
         if not result.is_safe:
             logger.warning(f"Jailbreak attempt detected: {result.reasoning}")
-            return False, "抱歉，我无法处理这个请求。", "unknown"
+            return False, "抱歉，我无法处理这个请求。"
     except Exception as e:
         logger.error(f"Jailbreak check failed: {e}. Allowing by default.")
 
@@ -66,9 +63,8 @@ def _check_with_cloud_model(user_input: str) -> tuple[bool, str, str]:
         )
         if not result.is_relevant:
             logger.warning(f"Irrelevant query detected: {result.reasoning}")
-            return False, OUT_OF_SCOPE_MESSAGE, "out_of_scope"
+            return False, OUT_OF_SCOPE_MESSAGE
     except Exception as e:
         logger.error(f"Relevance check failed: {e}. Allowing by default.")
 
-    # 云端模型不做意图分类，返回 unknown
-    return True, "", "unknown"
+    return True, ""

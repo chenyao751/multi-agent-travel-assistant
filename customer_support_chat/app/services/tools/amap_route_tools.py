@@ -11,6 +11,98 @@ from customer_support_chat.app.core.logger import logger
 from customer_support_chat.app.services.integrations.amap_mcp_client import get_amap_client
 
 
+def _extract_place_essentials(places_data: dict) -> dict:
+    """提取 POI 数据的核心字段，移除冗余信息以减少 token 消耗
+
+    Args:
+        places_data: 高德 API 返回的完整数据
+
+    Returns:
+        只包含核心字段的精简数据
+    """
+    if not isinstance(places_data, dict):
+        return places_data
+
+    # 如果有 pois 列表，裁剪每个 POI
+    if "pois" in places_data and isinstance(places_data["pois"], list):
+        essential_pois = []
+        for poi in places_data["pois"][:5]:  # 最多返回5个结果
+            essential_poi = {
+                "name": poi.get("name"),
+                "address": poi.get("address"),
+                "location": poi.get("location"),
+                "type": poi.get("type"),
+                "tel": poi.get("tel"),
+                "adname": poi.get("adname"),  # 区名
+                "cityname": poi.get("cityname"),
+            }
+            # 移除空值
+            essential_poi = {k: v for k, v in essential_poi.items() if v}
+            essential_pois.append(essential_poi)
+
+        return {
+            "count": places_data.get("count"),
+            "pois": essential_pois
+        }
+
+    return places_data
+
+
+def _extract_route_essentials(route_data: dict) -> dict:
+    """提取路线规划数据的核心字段
+
+    Args:
+        route_data: 高德 API 返回的完整路线数据
+
+    Returns:
+        只包含核心字段的精简数据
+    """
+    if not isinstance(route_data, dict):
+        return route_data
+
+    # 步行/骑行路线
+    if "route" in route_data and "paths" in route_data["route"]:
+        paths = route_data["route"]["paths"]
+        if paths and len(paths) > 0:
+            path = paths[0]
+            essential_steps = []
+
+            if "steps" in path:
+                for step in path["steps"][:10]:  # 最多10步
+                    essential_steps.append({
+                        "instruction": step.get("instruction"),
+                        "distance": step.get("distance"),
+                        "duration": step.get("duration"),
+                        "road": step.get("road"),
+                    })
+
+            return {
+                "distance": path.get("distance"),
+                "duration": path.get("duration"),
+                "steps": essential_steps
+            }
+
+    # 公交路线
+    if "route" in route_data and "transits" in route_data["route"]:
+        transits = route_data["route"]["transits"]
+        essential_transits = []
+
+        for transit in transits[:3]:  # 最多3个方案
+            essential_transits.append({
+                "distance": transit.get("distance"),
+                "duration": transit.get("duration"),
+                "walking_distance": transit.get("walking_distance"),
+                "cost": transit.get("cost"),
+            })
+
+        return {
+            "transits": essential_transits,
+            "count": route_data["route"].get("count")
+        }
+
+    return route_data
+
+
 @tool
 def geocode_address(address: str, city: Optional[str] = None) -> str:
     """Convert a detailed address to GPS coordinates (latitude and longitude).
@@ -89,9 +181,12 @@ def plan_walking_route(origin: str, destination: str) -> str:
         client = get_amap_client()
         result = client.plan_walking(origin, destination)
 
+        # 裁剪数据，只保留核心字段
+        essential_result = _extract_route_essentials(result)
+
         logger.info(f"🚶 Walking route planned")
 
-        return json.dumps(result, ensure_ascii=False, indent=2)
+        return json.dumps(essential_result, ensure_ascii=False, indent=2)
 
     except Exception as e:
         error_msg = f"Failed to plan walking route: {str(e)}"
@@ -123,9 +218,12 @@ def plan_bicycling_route(origin: str, destination: str) -> str:
         client = get_amap_client()
         result = client.plan_bicycling(origin, destination)
 
+        # 裁剪数据，只保留核心字段
+        essential_result = _extract_route_essentials(result)
+
         logger.info(f"🚴 Bicycling route planned")
 
-        return json.dumps(result, ensure_ascii=False, indent=2)
+        return json.dumps(essential_result, ensure_ascii=False, indent=2)
 
     except Exception as e:
         error_msg = f"Failed to plan bicycling route: {str(e)}"
@@ -155,9 +253,12 @@ def plan_driving_route(origin: str, destination: str) -> str:
         client = get_amap_client()
         result = client.plan_driving(origin, destination)
 
+        # 裁剪数据，只保留核心字段
+        essential_result = _extract_route_essentials(result)
+
         logger.info(f"🚗 Driving route planned")
 
-        return json.dumps(result, ensure_ascii=False, indent=2)
+        return json.dumps(essential_result, ensure_ascii=False, indent=2)
 
     except Exception as e:
         error_msg = f"Failed to plan driving route: {str(e)}"
@@ -196,9 +297,12 @@ def plan_transit_route(
         client = get_amap_client()
         result = client.plan_transit(origin, destination, city, cityd)
 
+        # 裁剪数据，只保留核心字段
+        essential_result = _extract_route_essentials(result)
+
         logger.info(f"🚇 Transit route planned")
 
-        return json.dumps(result, ensure_ascii=False, indent=2)
+        return json.dumps(essential_result, ensure_ascii=False, indent=2)
 
     except Exception as e:
         error_msg = f"Failed to plan transit route: {str(e)}"
@@ -260,9 +364,12 @@ def search_place_by_keyword(keywords: str, city: Optional[str] = None) -> str:
         client = get_amap_client()
         result = client.search_place(keywords, city)
 
+        # 裁剪数据，只保留核心字段
+        essential_result = _extract_place_essentials(result)
+
         logger.info(f"🔍 Found places for: {keywords}")
 
-        return json.dumps(result, ensure_ascii=False, indent=2)
+        return json.dumps(essential_result, ensure_ascii=False, indent=2)
 
     except Exception as e:
         error_msg = f"Failed to search places: {str(e)}"
@@ -296,9 +403,12 @@ def search_nearby_places(
         client = get_amap_client()
         result = client.search_around(keywords, location, radius)
 
+        # 裁剪数据，只保留核心字段
+        essential_result = _extract_place_essentials(result)
+
         logger.info(f"🔍 Found nearby places")
 
-        return json.dumps(result, ensure_ascii=False, indent=2)
+        return json.dumps(essential_result, ensure_ascii=False, indent=2)
 
     except Exception as e:
         error_msg = f"Failed to search nearby places: {str(e)}"
@@ -327,9 +437,15 @@ def get_place_detail(poi_id: str) -> str:
         client = get_amap_client()
         result = client.get_place_detail(poi_id)
 
+        # 裁剪数据，只保留核心字段
+        if isinstance(result, dict) and "pois" in result:
+            essential_result = _extract_place_essentials(result)
+        else:
+            essential_result = result
+
         logger.info(f"🔍 Got place detail")
 
-        return json.dumps(result, ensure_ascii=False, indent=2)
+        return json.dumps(essential_result, ensure_ascii=False, indent=2)
 
     except Exception as e:
         error_msg = f"Failed to get place detail: {str(e)}"
