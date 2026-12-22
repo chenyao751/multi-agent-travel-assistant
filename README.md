@@ -244,7 +244,6 @@ customer_support_chat/          # 主系统（LangGraph 编排 + 工具层）
       tools/                    # Aviation / RollingGo / 高德 / lookup_policy
       integrations/             # MCP 与高德 REST 客户端
 vectorizer/                     # RAG 向量化服务（FAQ → Qdrant）
-faq_extension/                  # FAQ 扩展工具
 web_app/                        # Web 界面（可选）
 ```
 

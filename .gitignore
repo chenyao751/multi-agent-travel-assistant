@@ -7,3 +7,4 @@ customer_support_chat/data/
 __pycache__/
 *.pyc
 *.pyo
+graphs/
