@@ -199,3 +199,60 @@ poetry run python customer_support_chat/app/main.py
 
 ```
 User: 明天北京到上海的航班
+Assistant: （调用 get_today_date / search_flights_realtime，返回实时航班列表）
+
+User: 后天呢？
+Assistant: （识别为追问，自动拼接上下文后重新查询）
+```
+
+### 酒店搜索
+
+```
+User: 杭州西湖附近有什么酒店？
+Assistant: （调用 search_hotels，返回酒店名称、地址、星级、最低价和预订链接）
+
+User: 有便宜点的吗？
+Assistant: （上下文感知追问，调整筛选条件后重新搜索）
+```
+
+### 路线规划
+
+```
+User: 从北京站到天安门怎么走？
+Assistant: （调用 geocode_address / plan_transit_route，返回地铁路线、耗时与换乘方案）
+```
+
+### 政策查询（离线 RAG）
+
+```
+User: 退票手续费怎么收？
+Assistant: （调用 lookup_policy，从 Qdrant 的 faq_collection 检索政策 FAQ 后作答）
+```
+
+---
+
+## 📁 项目结构
+
+```
+customer_support_chat/          # 主系统（LangGraph 编排 + 工具层）
+  app/
+    main.py                     # CLI 入口
+    graph.py                    # LangGraph 状态图（滑动窗口 / 早停 / 动态工具绑定）
+    services/
+      assistants/               # System Prompt 与意图-工具映射
+      guardrails/               # 上下文拼接 + 本地/云端 Guardrail
+      tools/                    # Aviation / RollingGo / 高德 / lookup_policy
+      integrations/             # MCP 与高德 REST 客户端
+vectorizer/                     # RAG 向量化服务（FAQ → Qdrant）
+faq_extension/                  # FAQ 扩展工具
+web_app/                        # Web 界面（可选）
+```
+
+---
+
+## ⚠️ 注意事项
+
+1. **Qdrant 需先启动**：`lookup_policy` 依赖本地 Qdrant（默认 `http://localhost:6333`），首次使用需先运行 `vectorizer/app/main.py` 建立 `faq_collection`。
+2. **本地分类器服务**：设置 `USE_LOCAL_CLASSIFIER=true` 时，需先启动 `classifier_service.py`（`http://127.0.0.1:8001`）；服务不可用时自动降级为云端 Guardrail。
+3. **密钥安全**：`.env` 已被 `.gitignore` 忽略，请勿提交任何 API Key；公开仓库前建议轮换已暴露过的密钥。
+4. **不要提交缓存文件**：`__pycache__/` 与 `*.pyc` 已在 `.gitignore` 中忽略。

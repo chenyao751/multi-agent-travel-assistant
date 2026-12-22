@@ -11,6 +11,64 @@ from customer_support_chat.app.services.integrations.aviation_mcp_client import 
 from customer_support_chat.app.services.integrations.city_code_mapping import get_city_code
 
 
+def _extract_flight_essentials(flight_data: dict) -> dict:
+    """提取航班数据的核心字段，移除冗余信息以减少 token 消耗
+
+    Args:
+        flight_data: Aviation API 返回的完整航班数据
+
+    Returns:
+        只包含核心字段的精简数据
+    """
+    if not isinstance(flight_data, dict):
+        return flight_data
+
+    # 如果是航班搜索结果
+    if "data" in flight_data and isinstance(flight_data["data"], list):
+        essential_flights = []
+        for flight in flight_data["data"][:10]:  # 最多返回 10 个航班
+            essential_flight = {
+                "FlightNo": flight.get("FlightNo"),
+                "FlightCompany": flight.get("FlightCompany"),
+                "FlightDepcode": flight.get("FlightDepcode"),
+                "FlightArrcode": flight.get("FlightArrcode"),
+                "FlightDeptimePlanDate": flight.get("FlightDeptimePlanDate"),
+                "FlightArrtimePlanDate": flight.get("FlightArrtimePlanDate"),
+                "ftype": flight.get("ftype"),  # 机型
+            }
+            # 移除空值
+            essential_flight = {k: v for k, v in essential_flight.items() if v is not None}
+            essential_flights.append(essential_flight)
+
+        return {
+            "code": flight_data.get("code"),
+            "message": flight_data.get("message"),
+            "data": essential_flights
+        }
+
+    # 如果是单个航班详情
+    if "FlightNo" in flight_data:
+        essential_flight = {
+            "FlightNo": flight_data.get("FlightNo"),
+            "FlightCompany": flight_data.get("FlightCompany"),
+            "FlightDepcode": flight_data.get("FlightDepcode"),
+            "FlightArrcode": flight_data.get("FlightArrcode"),
+            "FlightDeptimePlanDate": flight_data.get("FlightDeptimePlanDate"),
+            "FlightArrtimePlanDate": flight_data.get("FlightArrtimePlanDate"),
+            "FlightDeptimeReadyDate": flight_data.get("FlightDeptimeReadyDate"),
+            "FlightArrtimeReadyDate": flight_data.get("FlightArrtimeReadyDate"),
+            "ftype": flight_data.get("ftype"),
+            "CheckinTable": flight_data.get("CheckinTable"),
+        }
+        return {k: v for k, v in essential_flight.items() if v is not None}
+
+    # 如果包含错误信息，直接返回
+    if "error" in flight_data or "error_code" in flight_data.get("data", {}):
+        return flight_data
+
+    return flight_data
+
+
 @tool
 def get_today_date() -> str:
     """Get today's date to avoid hardcoding dates.
@@ -87,11 +145,18 @@ def search_flights_realtime(
 
         result = client.call_tool("searchFlightsByDepArr", arguments)
 
+        # 解析 JSON 字符串（如果需要）
+        if isinstance(result, str):
+            result = json.loads(result)
+
+        # 裁剪数据，只保留核心字段
+        essential_result = _extract_flight_essentials(result)
+
         # Log success
         logger.info(f"✈️ Found flights from {dep_code} to {arr_code}")
 
         # Return as JSON string for the AI to parse
-        return json.dumps(result, ensure_ascii=False, indent=2)
+        return json.dumps(essential_result, ensure_ascii=False, indent=2)
 
     except Exception as e:
         error_msg = f"Failed to search flights: {str(e)}"
